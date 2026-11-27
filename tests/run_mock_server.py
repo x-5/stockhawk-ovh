@@ -20,6 +20,7 @@ shutil.rmtree(dst, ignore_errors=True)
 os.makedirs(dst)
 os.environ["DATA_DIR"] = dst
 os.environ.setdefault("SECRET_KEY", "mock-only-" + "k" * 40)
+os.environ.setdefault("POLL_JITTER", "0")   # deterministic UI checks
 
 import mockcred  # noqa: E402
 from app import ovh_engine as E  # noqa: E402

@@ -36,7 +36,7 @@ HEARTBEAT_EVERY = 60   # seconds: a heartbeat line in the live log at least once
 KEEPALIVE_EVERY = 15          # s, cheap signed GET keeps the checkout connection warm (original)
 KA_TIMEOUT = (3, 5)
 RESTART_DELAY, MAX_RESTARTS = 10, 5   # run_autobuy.sh: restart a crashed hunter after 10s
-WORKER_CLIENTS = 4            # parallel clients for the slow-path cart build (original used 6)
+WORKER_CLIENTS = 6            # parallel clients for the slow-path cart build (original used 6)
 REGISTRY = os.path.join(DATA_DIR, "prebuilt_carts.json")
 _reg_lock = threading.Lock()
 
@@ -318,6 +318,14 @@ class TaskRunner:
         if not plans:
             raise RuntimeError(T("所选型号都不提供所选机房"))
 
+        # Start the public availability feed BEFORE auth / prebuild / leftover-cart cleanup.
+        # Those setup calls can take several OVH round-trips; polling must not wait for them,
+        # otherwise starting a task during a restock loses the first critical seconds.
+        self.wake = asyncio.Event()
+        for p in plans:
+            p["feed"] = hub.subscribe(self.task_id, t.endpoint, p["planCode"], interval, self.wake)
+        self.plans = plans
+
         # 仅提醒 / notify-only: never load keys, never talk to the OVH account (availability is public)
         creds = None if t.notify_only else load_creds(t.user_id, t.endpoint)
         client = E.make_client(t.endpoint, *creds, timeout=(5, 30)) if creds else None
@@ -379,11 +387,7 @@ class TaskRunner:
                 self.L("CARTS", T("未同时指定内存和硬盘的型号走普通路径（预览后下单）"))
 
         since_iso = (dt.datetime.now(dt.timezone.utc) - dt.timedelta(minutes=2)).isoformat(timespec="seconds")
-        self.wake = asyncio.Event()
-        for p in plans:
-            p["feed"] = hub.subscribe(self.task_id, t.endpoint, p["planCode"], interval, self.wake)
-        self.plans = plans
-        last_handled, last_ka, fails, backoff_until, last_flush, last_hb = 0.0, time.time(), 0, 0.0, 0.0, 0.0
+        last_ka, fails, backoff_until, last_flush, last_hb = time.time(), 0, 0.0, 0.0, 0.0
         orders_done = t.orders_done
 
         while not self.stop_evt.is_set():
@@ -396,9 +400,10 @@ class TaskRunner:
                 break
             try:
                 now = time.time()
-                if now - last_handled < interval - 0.5:
-                    continue  # feeds run faster for another subscriber; respect this task's own interval
-                last_handled = now
+                # Every wake means the shared feed has a NEW response. Process it immediately:
+                # a fixed per-task throttle here could discard a restock that arrived just after
+                # the previous poll and wait for the next cycle. The feed itself already enforces
+                # this task's interval (and the 1 s floor), so no extra sleep is needed.
                 polls = self.state["polls"] + 1
                 self.state.update(polls=polls, last_poll=now, phase="polling",
                                   last_ms=max((p["feed"].last_ms for p in plans), default=0))
@@ -517,7 +522,7 @@ class TaskRunner:
                     self.L("ORDER_TRY", T("快速通道：使用预建购物车 {0}（估算首期 {1}{2}）直接结账", slot['cid'], self.sym, slot['price']))
                     cid = slot["cid"]
                 else:
-                    r = await asyncio.to_thread(E.preview_cart, client, spec, pick, self.L, True, workers)
+                    r = await asyncio.to_thread(E.preview_cart, client, spec, pick, self.L, True, workers, bool(t.prebuild))
                     if r.outcome != "preview":
                         self.L("ORDER_FAIL", T("{0} 结账前失败: {1}", desc, r.info.get('reason')))
                         fails += 1

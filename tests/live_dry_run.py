@@ -1,6 +1,6 @@
 """Live dry run against the real public OVH API (no keys, no orders): CLI owner -> form task -> start -> SSE -> stop."""
 import json, os, re, subprocess, sys, time, secrets, httpx
-B = "http://127.0.0.1:8820"; ENV = {**os.environ, "DATA_DIR": os.environ.get("LIVE_DATA_DIR", "/tmp/ovh-live-dry"), "COOKIE_SECURE": "0"}
+B = "http://127.0.0.1:8820"; ENV = {**os.environ, "DATA_DIR": os.environ.get("LIVE_DATA_DIR", "/tmp/ovh-live-dry"), "COOKIE_SECURE": "0", "POLL_JITTER": "0"}
 PY = sys.executable; ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 bad = 0
 if "LIVE_DATA_DIR" not in os.environ:   # default scratch dir: start from an empty database every run

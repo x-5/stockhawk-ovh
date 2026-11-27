@@ -118,7 +118,8 @@ templates.env.tests["search"] = lambda v, pat: re.search(pat, str(v or "")) is n
 templates.env.filters["iso"] = iso
 templates.env.globals.update(_=T, tr=tr, LANG=get_lang, I18N_JS=js_catalog)
 templates.env.globals.update(DC_LABEL=E.DC_LABEL, ENDPOINTS=E.ENDPOINTS, SUBSIDIARIES=E.SUBSIDIARIES,
-                             CATALOG_TYPES=E.CATALOG_TYPES, MIN_POLL=config.MIN_POLL_INTERVAL, TZNAME=config.APP_TZ)
+                             CATALOG_TYPES=E.CATALOG_TYPES, MIN_POLL=config.MIN_POLL_INTERVAL,
+                             POLL_JITTER=config.POLL_JITTER_SECONDS, TZNAME=config.APP_TZ)
 
 STATUS_CN = TDict({"stopped": "已停止", "running": "运行中", "done": "已完成", "error": "出错",
              "pending_confirm": "待人工确认", "starting": "启动中", "checkout": "结账中"})
@@ -983,8 +984,8 @@ def _task_or_404(db, user, tid) -> Task:
 @app.get("/tasks/new", response_class=HTMLResponse)
 def task_new(request: Request, user: User = Depends(require_user)):
     t = Task(endpoint="ovh-eu", subsidiary="IE", catalog_type="eco", plan_code="", dry_run=True, auto_pay=False,
-             poll_interval=max(10.0, config.MIN_POLL_INTERVAL), quantity=1, max_orders=1, os_code="none_64.en",
-             duration="P1M", pricing_mode="default", vat_rate=1.23, any_config=False, prebuild=False,
+             poll_interval=max(1.0, config.MIN_POLL_INTERVAL), quantity=1, max_orders=1, os_code="none_64.en",
+             duration="P1M", pricing_mode="default", vat_rate=1.23, any_config=False, prebuild=True,
              notify_only=False, alert_cooldown=10)
     qp = request.query_params
     plans = _deep_link_items(qp)

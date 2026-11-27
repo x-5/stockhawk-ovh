@@ -66,7 +66,7 @@ window.addEventListener("storage",function(e){if(e.key===k)apply();});})();
   <main class="main">
     {% if flash %}<div class="flash {{ flash.kind }}">{{ ic("check-circle" if flash.kind == "ok" else "exclamation-circle") }}<div>{{ flash.msg }}</div></div>{% endif %}
     {% block content %}{% endblock %}
-    <div class="foot">{{ _("时间按浏览器时区显示（") }}<span id="tzname">{{ TZNAME }}</span>{{ _("） · 最小轮询间隔 {0}s · 同型号任务共享库存轮询 · 图标 Ant Design Icons（MIT）", MIN_POLL|round(1)) }}<br>{{ _("StockHawk 是非 OVHcloud 官方项目，与 OVH 无关联") }}</div>
+    <div class="foot">{{ _("时间按浏览器时区显示（") }}<span id="tzname">{{ TZNAME }}</span>{{ _("） · 最小轮询间隔 {0}s（随机 +0–{1}s） · 同型号任务共享库存轮询 · 图标 Ant Design Icons（MIT）", MIN_POLL|round(1), POLL_JITTER|round(1)) }}<br>{{ _("StockHawk 是非 OVHcloud 官方项目，与 OVH 无关联") }}</div>
   </main>
 </div>
 {% else %}

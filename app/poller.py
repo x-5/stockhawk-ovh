@@ -2,17 +2,20 @@
 
 All tasks (and live-stock page viewers) watching the same (endpoint, planCode) share ONE
 poll loop, run at the fastest interval requested by its subscribers and never faster than
-MIN_POLL_INTERVAL. So 50 users sniping RISE-1 cost OVH one request per interval.
+MIN_POLL_INTERVAL. Every cycle adds an independent 0..POLL_JITTER_SECONDS random delay,
+so the request pattern is not perfectly periodic. So 50 users sniping RISE-1 cost OVH one
+request per interval.
 """
 from __future__ import annotations
 
 import asyncio
 import logging
+import random
 import time
 
 import httpx
 
-from .config import MIN_POLL_INTERVAL
+from .config import MIN_POLL_INTERVAL, POLL_JITTER_SECONDS
 from . import ovh_engine as E
 from .i18n import T, tr
 
@@ -43,6 +46,15 @@ class Feed:
             cands.append(VIEWER_INTERVAL)
         return max(MIN_POLL_INTERVAL, min(cands) if cands else VIEWER_INTERVAL)
 
+    def jittered_interval(self) -> float:
+        """Base interval plus an independent random 0..POLL_JITTER_SECONDS delay.
+
+        Jitter is additive so MIN_POLL_INTERVAL stays a hard floor; it is recalculated
+        for every cycle and every feed, which avoids a fixed request cadence.
+        """
+        base = self.interval()
+        return base + random.uniform(0.0, POLL_JITTER_SECONDS) if POLL_JITTER_SECONDS else base
+
     async def run(self):
         url = f"{E.ENDPOINTS[self.endpoint]}/dedicated/server/datacenter/availabilities"
         client = self.hub.client(self.endpoint)
@@ -64,7 +76,7 @@ class Feed:
             self.version += 1
             for _, ev in list(self.subs.values()):
                 ev.set()
-            await asyncio.sleep(max(0.0, self.interval() - (time.monotonic() - t0)))
+            await asyncio.sleep(max(0.0, self.jittered_interval() - (time.monotonic() - t0)))
         if self.hub.feeds.get((self.endpoint, self.plan)) is self:
             self.hub.feeds.pop((self.endpoint, self.plan), None)
 

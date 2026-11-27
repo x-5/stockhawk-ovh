@@ -4,6 +4,7 @@ import asyncio, os, sys, tempfile, time, json, itertools
 os.environ["DATA_DIR"] = tempfile.mkdtemp()
 os.environ.setdefault("SECRET_KEY", "x" * 40)
 os.environ["MIN_POLL_INTERVAL"] = "3"
+os.environ["POLL_JITTER"] = "0"   # keep deterministic test timing
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 import ovh.exceptions as oe, requests
 from app import ovh_engine as E, worker as W

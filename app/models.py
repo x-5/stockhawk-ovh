@@ -95,7 +95,7 @@ class Task(Base):
     max_orders: Mapped[int] = mapped_column(Integer, default=1)
     price_cap: Mapped[float | None] = mapped_column(Float, nullable=True)  # first invoice incl. tax
     vat_rate: Mapped[float] = mapped_column(Float, default=1.23)
-    poll_interval: Mapped[float] = mapped_column(Float, default=10.0)
+    poll_interval: Mapped[float] = mapped_column(Float, default=1.0)
     dry_run: Mapped[bool] = mapped_column(Boolean, default=True)
     auto_pay: Mapped[bool] = mapped_column(Boolean, default=False)
     prebuild: Mapped[bool] = mapped_column(Boolean, default=False)

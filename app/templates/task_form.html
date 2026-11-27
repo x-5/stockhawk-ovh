@@ -30,7 +30,7 @@
     <label>{{ _("每单数量") }}<input type="number" name="quantity" min="1" max="10" value="{{ t.quantity }}"></label>
     <label>{{ _("最多下单数") }} <span class="hint">{{ _("整个任务") }}</span><input type="number" name="max_orders" min="1" max="50" value="{{ t.max_orders }}"></label>
     <label>{{ _("首期含税上限") }} <span class="hint">{{ _("留空 = 不限") }}</span> <span class="hint" id="capcny"></span><input type="number" step="0.01" name="price_cap" value="{{ t.price_cap if t.price_cap is not none else '' }}"></label>
-    <label>{{ _("轮询间隔（秒）") }} <span class="hint">{{ _("最小") }} {{ MIN_POLL|round(1) }}</span><input type="number" step="0.5" min="{{ MIN_POLL }}" name="poll_interval" value="{{ t.poll_interval }}"></label>
+    <label>{{ _("轮询间隔（秒）") }} <span class="hint">{{ _("最小 {0} 秒 · 实际加 0–{1} 秒随机抖动", MIN_POLL|round(1), POLL_JITTER|round(1)) }}</span><input type="number" step="0.5" min="{{ MIN_POLL }}" name="poll_interval" value="{{ t.poll_interval }}"></label>
     <label>{{ _("购买时长") }}<select name="duration">{% for d in ["P1M","P3M","P6M","P12M","P24M"] %}<option {% if t.duration==d %}selected{% endif %}>{{ d }}</option>{% endfor %}</select></label>
     <label>{{ _("计费方式") }}<select name="pricing_mode" id="pricing_mode">
       {% for v, lab in [("default",_("按月付（default）")),("upfront12",_("预付 12 个月（upfront12）")),("upfront24",_("预付 24 个月（upfront24）"))] %}<option value="{{ v }}" {% if t.pricing_mode==v %}selected{% endif %}>{{ lab }}</option>{% endfor %}
@@ -57,7 +57,7 @@
       <span class="d">{{ _("提交订单并用 OVH 账号的默认支付方式立即扣款，最快锁定机器") }}</span></label>
   </div>
   <div class="optgrid">
-    <label class="optcard" id="prebuildcard"><input type="checkbox" class="vh" role="switch" name="prebuild" id="prebuild" {% if t.prebuild and pm in ("order","pay") %}checked{% endif %}><div class="tx"><b>{{ ic("thunderbolt") }} {{ _("快速通道") }}</b><span>{{ _("提前建好购物车，有货直接结账（省 1-3 秒）；需要该型号同时指定内存和硬盘，只预览模式下不生效") }}</span></div><span class="tr"></span></label>
+    <label class="optcard" id="prebuildcard"><input type="checkbox" class="vh" role="switch" name="prebuild" id="prebuild" {% if t.prebuild %}checked{% endif %}><div class="tx"><b>{{ ic("thunderbolt") }} {{ _("快速通道") }}</b><span>{{ _("提前建好购物车，有货直接结账（省 1-3 秒）；需要该型号同时指定内存和硬盘，只预览模式下不生效") }}</span></div><span class="tr"></span></label>
     <label class="optcard plain" id="cooldowncard" {% if pm!="notify" %}hidden{% endif %}><div class="tx"><b>{{ ic("clock-circle") }} {{ _("提醒冷却（分钟）") }}</b><span>{{ _("同一型号补货时立刻提醒；售罄后再补货会再次提醒，但两次提醒至少间隔这么久（0 = 不限）") }}</span></div><input type="number" name="alert_cooldown" min="0" max="1440" step="1" value="{{ t.alert_cooldown if t.alert_cooldown is not none else 10 }}" aria-label="{{ _("提醒冷却（分钟）") }}"></label>
   </div>
   <div class="warn small" id="realwarn" style="display:none;margin-top:10px">{{ ic("warning") }} <span id="realwarn_t"></span></div>
@@ -112,10 +112,14 @@ const WARN = {order: T('「只下单不付款」：有货会真实提交订单�
               pay: T('「下单并自动付款」：有货会真实下单并立即扣款。建议先设置首期上限，并先用「只预览」跑通。')};
 const TG_OK = {{ TG_OK|tojson }};
 const payMode = () => (document.querySelector('input[name=pay_mode]:checked') || {}).value || 'dry';
+const prebuildDefault = $('prebuild').checked;
+let prebuildTouched = false;
+$('prebuild').addEventListener('change', () => { prebuildTouched = true; });
 const dr = () => { const m = payMode(), n = m === 'notify', real = m === 'order' || m === 'pay';
   $('realwarn').style.display = real ? 'flex' : 'none'; $('realwarn_t').textContent = WARN[m] || '';
   // 快速通道 only matters for real orders; hide + uncheck it for notify-only, disable it for preview
   $('prebuildcard').hidden = n; $('prebuild').disabled = !real; if (!real) $('prebuild').checked = false;
+  else if (prebuildDefault && !prebuildTouched) $('prebuild').checked = true;
   $('prebuildcard').classList.toggle('off', !real && !n);
   $('cooldowncard').hidden = !n;
   if ($('tgwarn')) $('tgwarn').hidden = !n;

@@ -692,12 +692,17 @@ class CheckoutResult:
 
 
 def preview_cart(client, spec: OrderSpec, pick: dict, log: Logger, keep: bool = False,
-                 workers: list | None = None) -> CheckoutResult:
+                 workers: list | None = None, fast_no_cap: bool = False) -> CheckoutResult:
     """Slow path part 1: build cart, GET /checkout, parse first invoice, enforce cap. Deletes cart unless keep.
-    keep=True means a real order follows: then an unparseable price is always refused, cap or not."""
+    keep=True means a real order follows: then an unparseable price is always refused, cap or not.
+    fast_no_cap=True (fast-lane tasks only) skips the extra GET /checkout round-trip and lets
+    the checkout response provide the final total, shaving one API call off the critical path."""
     cid = None
     try:
         cid, iid, codes, _ = build_cart(client, spec, pick["dc"], pick["memory"], pick["storage"], workers=workers)
+        if fast_no_cap and keep and spec.price_cap is None:
+            log("PREVIEW", T("未设置价格上限：跳过 /checkout 预览，直接结账（少一次 API 往返）"))
+            return CheckoutResult("preview", cid=cid, total=None, codes=codes, fast=True)
         prev = client.get(f"/order/cart/{cid}/checkout")
         total = first_invoice_total(prev)
         log("PREVIEW", T("购物车预览: ") + json.dumps(prev.get("prices", prev), ensure_ascii=False, default=str)[:800])

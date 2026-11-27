@@ -257,8 +257,10 @@ PORT=$port
 BIND_ADDR=$bind
 # Set to 1 once served over HTTPS (cookies only over HTTPS)
 COOKIE_SECURE=0
-# Minimum poll interval per task (seconds)
-MIN_POLL_INTERVAL=5
+# Minimum poll interval per task (seconds; hard floor 1)
+MIN_POLL_INTERVAL=1
+# Random 0..N seconds added to every poll (max 2)
+POLL_JITTER=2
 # Default UI / notification / CLI language for users who haven't picked one: en | zh
 DEFAULT_LANG=${OVH_SNIPER_LANG:-en}
 # Time zone for pages and logs

@@ -291,9 +291,8 @@ No. The panel is designed as one instance per person: everyone deploys it on the
 
 **Why is it always out of stock?**
 Popular plans (especially KS and Black Friday limited editions) usually sell out within seconds. To improve your odds:
-- shorten the poll interval (not below `MIN_POLL_INTERVAL`)
-- select more datacenters
-- enable the "fast lane"
+- shorten the poll interval (minimum 1 s, with a random 0–2 s jitter added to each request)
+- enable the "fast lane" (default for new tasks; it prebuilds a verified cart per datacenter, saving several API round-trips)
 - host the panel close to OVH
 
 **"My servers" shows 403.**

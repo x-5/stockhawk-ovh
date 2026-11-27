@@ -1,5 +1,9 @@
 # Changelog · 更新记录
 
+## Unreleased
+- **Faster polling and checkout.** The poll floor is now 1 s (`MIN_POLL_INTERVAL`, clamped server-side) and every cycle adds an independent random 0–2 s delay (`POLL_JITTER`), so polling is no longer a fixed 5 s cadence. New tasks default to 1 s and the fast lane is pre-selected. The worker now starts the public stock feed before OVH auth/prebuild setup and processes every new feed response immediately instead of discarding updates inside a fixed per-task throttle. The slow path uses 6 parallel cart clients; fast-lane tasks without a first-payment cap skip the extra `GET /order/cart/{id}/checkout` round-trip and take the final total from the checkout response.
+- **更快轮询与结账**：轮询下限改为 1 秒（服务端强制），每轮额外随机 0–2 秒抖动（`POLL_JITTER`），不再固定 5 秒。新建任务默认 1 秒、默认勾选「快速通道」。工作线程先启动公共库存轮询，再做 OVH 鉴权和预建购物车准备；收到新库存响应立即处理，不再被任务级固定节流丢弃。慢路径使用 6 个并行购物车客户端；开启快速通道且未设首期上限时跳过额外的 `/checkout` 预览请求，直接结账并从结账响应读取最终金额。
+
 ## v2.1.0
 - **Prettier installer output.** `install.sh` shows a StockHawk banner with the version, numbered steps `[1/9]…[9/9]` with spinners and ✔ / ✖ / ! status, and a summary box (panel URL, directory, log, commands, HTTPS tip, GitHub and www.7919.net). Noisy apt / Docker / git / build output goes to `/opt/ovh-sniper/install.log` (mode 600); on failure the last 15 lines and the log path are printed. Re-running on an existing install shows "updating" and keeps `.env` / `data/`. Plain text, no colours or spinners when the output is not a terminal, `NO_COLOR` is set or `TERM=dumb`; prompts still read from `/dev/tty` under `curl | sudo bash`. All env vars and behaviour unchanged.
 - **安装脚本输出美化**：横幅 + 版本号、带进度动画的步骤 `[1/9]`、✔ / ✖ / ! 状态和最后的汇总框；apt / Docker / 构建等详细输出写入 `/opt/ovh-sniper/install.log`，失败时打印最后几行和日志路径；非终端、`NO_COLOR` 或 `TERM=dumb` 时自动改为纯文本。环境变量和行为不变。

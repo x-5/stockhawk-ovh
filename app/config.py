@@ -6,7 +6,10 @@ DATA_DIR = os.environ.get("DATA_DIR", os.path.join(os.path.dirname(os.path.dirna
 DATABASE_URL = os.environ.get("DATABASE_URL", f"sqlite:///{os.path.join(DATA_DIR, 'app.db')}")
 CACHE_DIR = os.path.join(DATA_DIR, "catalog_cache")
 # Minimum allowed poll interval (seconds). Enforced server-side for every task.
-MIN_POLL_INTERVAL = float(os.environ.get("MIN_POLL_INTERVAL", "5"))
+MIN_POLL_INTERVAL = max(1.0, float(os.environ.get("MIN_POLL_INTERVAL", "1")))
+# Random extra delay added to every availability poll (0..POLL_JITTER_SECONDS).
+# Jitter avoids a perfectly periodic request pattern; capped at 2 s by design.
+POLL_JITTER_SECONDS = min(2.0, max(0.0, float(os.environ.get("POLL_JITTER", "2"))))
 # Set COOKIE_SECURE=1 when served over HTTPS (recommended in production).
 COOKIE_SECURE = os.environ.get("COOKIE_SECURE", "0") == "1"
 APP_TZ = os.environ.get("APP_TZ", "Asia/Shanghai")
