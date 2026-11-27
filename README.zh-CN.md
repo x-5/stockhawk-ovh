@@ -89,14 +89,10 @@
 ## 一键安装
 
 ```bash
-curl -fsSL https://www.7919.net/install.sh | sudo bash
+curl -fsSL https://raw.githubusercontent.com/x-5/stockhawk-ovh/perf/fast-poll-jitter-checkout/install.sh | sudo bash
 ```
 
-如果服务器访问不了 www.7919.net，用 GitHub 上的同一份脚本：
-
-```bash
-curl -fsSL https://raw.githubusercontent.com/super888-png/stockhawk-ovh/main/install.sh | sudo bash
-```
+安装脚本默认从这个 fork 的 `perf/fast-poll-jitter-checkout` 分支下载代码。可以重复运行：已有 `.env`、数据和账号都会保留；旧 `.env` 里的 `MIN_POLL_INTERVAL=5` 会迁移为 `1`（先备份 `.env.before-2.2`），并补上 `POLL_JITTER=2`。
 
 脚本会：安装 Docker（如未安装）→ 内存不足 1 GB 时创建 swap → 下载代码到 `/opt/ovh-sniper` → 生成带随机 `SECRET_KEY` 的 `.env` → 询问端口（默认 8000）→ 构建并启动 → 交互式创建所有者账号 → 打印访问地址。
 
@@ -105,7 +101,7 @@ curl -fsSL https://raw.githubusercontent.com/super888-png/stockhawk-ovh/main/ins
 无人值守安装（例如写进 cloud-init）：
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/super888-png/stockhawk-ovh/main/install.sh -o install.sh
+curl -fsSL https://raw.githubusercontent.com/x-5/stockhawk-ovh/perf/fast-poll-jitter-checkout/install.sh -o install.sh
 sudo OVH_SNIPER_NONINTERACTIVE=1 OVH_SNIPER_PORT=8000 \
      OVH_SNIPER_ADMIN_USER=admin OVH_SNIPER_ADMIN_PASSWORD='换成你的强密码' bash install.sh
 ```
@@ -119,7 +115,7 @@ sudo OVH_SNIPER_NONINTERACTIVE=1 OVH_SNIPER_PORT=8000 \
 curl -fsSL https://get.docker.com | sh
 
 # 2. 下载代码
-git clone https://github.com/super888-png/stockhawk-ovh.git /opt/ovh-sniper
+git clone -b perf/fast-poll-jitter-checkout https://github.com/x-5/stockhawk-ovh.git /opt/ovh-sniper
 cd /opt/ovh-sniper
 
 # 3. 配置

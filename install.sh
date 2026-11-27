@@ -1,8 +1,7 @@
 #!/usr/bin/env bash
 # StockHawk for OVH 一键安装脚本（Debian 11+/Ubuntu 20.04+，需要 root）
 #
-#   curl -fsSL https://www.7919.net/install.sh | sudo bash
-#   (mirror: curl -fsSL https://raw.githubusercontent.com/super888-png/stockhawk-ovh/main/install.sh | sudo bash)
+#   curl -fsSL https://raw.githubusercontent.com/x-5/stockhawk-ovh/perf/fast-poll-jitter-checkout/install.sh | sudo bash
 #
 # 输出：彩色步骤 [n/9] + 进度动画；docker / apt / git 的详细输出写入 /opt/ovh-sniper/install.log（失败时打印最后几行）。
 #   非终端、NO_COLOR 或 TERM=dumb 时自动改为无颜色纯文本。/ Colour steps + spinners on a terminal, full output in install.log.
@@ -23,21 +22,28 @@
 #   OVH_SNIPER_TZ              时区（默认 Asia/Shanghai）/ time zone
 set -Eeuo pipefail
 
-# Fork 后可改成你自己的仓库，或运行时设置 OVH_SNIPER_REPO / forks: change this or set OVH_SNIPER_REPO
-DEFAULT_REPO="https://github.com/super888-png/stockhawk-ovh.git"
+# Fork/branch defaults: this branch installs from the x-5 fork unless overridden.
+DEFAULT_REPO="https://github.com/x-5/stockhawk-ovh.git"
+DEFAULT_BRANCH="perf/fast-poll-jitter-checkout"
 
 REPO="${OVH_SNIPER_REPO:-$DEFAULT_REPO}"
-BRANCH="${OVH_SNIPER_BRANCH:-main}"
+BRANCH="${OVH_SNIPER_BRANCH:-$DEFAULT_BRANCH}"
+PROJECT_URL="${REPO%.git}"
 # 从已克隆的仓库里运行（sudo ./install.sh）时直接使用该目录；curl | bash 时安装到 /opt/ovh-sniper
 SRC_DIR=""
 if [ -n "${BASH_SOURCE[0]:-}" ] && [ -f "${BASH_SOURCE[0]}" ]; then
   SRC_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
   [ -f "$SRC_DIR/docker-compose.yml" ] && [ -d "$SRC_DIR/app" ] || SRC_DIR=""
 fi
+# Running from a clone: install/update the branch that clone is actually on.
+if [ -z "${OVH_SNIPER_BRANCH:-}" ] && [ -n "$SRC_DIR" ] && git -C "$SRC_DIR" rev-parse --is-inside-work-tree >/dev/null 2>&1; then
+  _src_branch="$(git -C "$SRC_DIR" symbolic-ref --short -q HEAD 2>/dev/null || true)"
+  [ -n "$_src_branch" ] && BRANCH="$_src_branch"
+fi
 DIR="${OVH_SNIPER_DIR:-${SRC_DIR:-/opt/ovh-sniper}}"
 SERVICE="ovh-sniper"
 
-INSTALLER_VERSION="2.1.0"
+INSTALLER_VERSION="2.2.0"
 # ---- output: colours only on a real terminal (not with NO_COLOR, TERM=dumb or when piped to a file) ----
 if [ -t 1 ] && [ -z "${NO_COLOR:-}" ] && [ "${TERM:-dumb}" != dumb ]; then
   FANCY=1; C_G=$'\033[32m'; C_Y=$'\033[33m'; C_R=$'\033[31m'; C_B=$'\033[1m'; C_D=$'\033[2m'; C_C=$'\033[36m'; C_0=$'\033[0m'
@@ -193,7 +199,15 @@ ensure_swap() {
 
 fetch_code() {
   if [ -d "$DIR/.git" ]; then
-    run "$(t "Updating code: $DIR ($BRANCH)" "更新代码：$DIR（$BRANCH）")" git -C "$DIR" pull --ff-only origin "$BRANCH" || warn "$(t "git pull failed (local changes?); continuing with the existing code" "git pull 失败（本地有改动？），继续使用现有代码")"
+    # Prefer the branch's configured upstream (a fork remote, or origin on a fresh clone).
+    # Falling back to origin/$BRANCH keeps installs made from a plain clone working.
+    if git -C "$DIR" rev-parse --abbrev-ref --symbolic-full-name '@{u}' >/dev/null 2>&1; then
+      run "$(t "Updating code: $DIR ($BRANCH)" "更新代码：$DIR（$BRANCH）")" git -C "$DIR" pull --ff-only \
+        || warn "$(t "git pull failed (local changes?); continuing with the existing code" "git pull 失败（本地有改动？），继续使用现有代码")"
+    else
+      run "$(t "Updating code: $DIR ($BRANCH)" "更新代码：$DIR（$BRANCH）")" git -C "$DIR" pull --ff-only origin "$BRANCH" \
+        || warn "$(t "git pull failed (local changes?); continuing with the existing code" "git pull 失败（本地有改动？），继续使用现有代码")"
+    fi
     return 0
   fi
   if [ -f "$DIR/docker-compose.yml" ] && [ -d "$DIR/app" ]; then
@@ -220,6 +234,27 @@ fetch_code() {
 
 gen_secret() { head -c 48 /dev/urandom | base64 | tr -d '\n/+='; }
 
+# Existing installs keep .env, but the old generic installer wrote MIN_POLL_INTERVAL=5
+# and no jitter. Migrate only that legacy combination (with a backup); never override
+# a user's explicit non-5 interval. Missing POLL_JITTER is added in all cases.
+migrate_env_defaults() {
+  local f="$DIR/.env" min
+  [ -f "$f" ] || return 0
+  chmod 600 "$f" 2>/dev/null || true
+  if ! grep -q '^POLL_JITTER=' "$f"; then
+    min=$(sed -n 's/^MIN_POLL_INTERVAL=//p' "$f" | tail -n1)
+    if [ "$min" = "5" ]; then
+      [ -e "$f.before-2.2" ] || cp -p "$f" "$f.before-2.2"
+      sed 's/^MIN_POLL_INTERVAL=5$/MIN_POLL_INTERVAL=1/' "$f" > "$f.tmp.$$" && mv "$f.tmp.$$" "$f"
+      ok "$(t "Migrated legacy polling defaults: MIN_POLL_INTERVAL 5 -> 1, added POLL_JITTER=2 (backup: .env.before-2.2)" "已迁移旧轮询默认值：MIN_POLL_INTERVAL 5 -> 1，并加入 POLL_JITTER=2（备份：.env.before-2.2）")"
+    else
+      info "$(t "Added POLL_JITTER=2 to the existing .env" "已在现有 .env 中加入 POLL_JITTER=2")"
+    fi
+    printf '\n# Random 0..N seconds added to every poll (max 2)\nPOLL_JITTER=2\n' >> "$f"
+  fi
+  chmod 600 "$f" 2>/dev/null || true
+}
+
 port_in_use() {
   command -v ss >/dev/null 2>&1 || return 1
   [ -n "$(ss -ltnH "sport = :$1" 2>/dev/null)" ]
@@ -230,6 +265,7 @@ write_env() {
   if [ -f .env ]; then
     ok "$(t "Keeping the existing .env (SECRET_KEY unchanged)" "保留已有 .env（SECRET_KEY 不变）")"
     grep -q '^SECRET_KEY=..*' .env || die "$(t "No SECRET_KEY in .env; check $DIR/.env" ".env 里没有 SECRET_KEY，请检查 $DIR/.env")"
+    migrate_env_defaults
     chmod 600 .env
     return 0
   fi
@@ -348,8 +384,8 @@ finish() {
     "$C_Y$(t "HTTPS" "HTTPS")$C_0 $(t "this is plain HTTP. Set up HTTPS (Caddy or Cloudflare, see README)," "现在是 HTTP 明文。正式使用前请配置 HTTPS（Caddy 或 Cloudflare，见 README），")" \
     "      $(t "then COOKIE_SECURE=1, BIND_ADDR=127.0.0.1 in .env and ovh-sniper restart." "然后在 .env 设 COOKIE_SECURE=1、BIND_ADDR=127.0.0.1，再 ovh-sniper restart。")" \
     "" \
-    "$(t "★ Star on GitHub" "★ GitHub 点个 Star")  ${C_C}https://github.com/super888-png/stockhawk-ovh$C_0" \
-    "$(t "Website         " "官网            ")  ${C_C}https://www.7919.net$C_0"
+    "$(t "★ Star on GitHub" "★ GitHub 点个 Star")  ${C_C}${PROJECT_URL}${C_0}" \
+    "$(t "Website         " "官网            ")  ${C_C}https://www.7919.net${C_0}"
   if command -v ufw >/dev/null 2>&1 && ufw status 2>/dev/null | grep -q "Status: active"; then
     warn "$(t "ufw firewall is active; if you can't connect run: ufw allow $port/tcp" "检测到 ufw 防火墙已启用，如无法访问请运行：ufw allow $port/tcp")"
   fi

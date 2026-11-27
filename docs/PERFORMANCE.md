@@ -71,7 +71,7 @@ median 1430 ms（经本机 SOCKS5 代理）
 
 ## 6. 部署时注意
 
-已有安装的 `.env` 不会因为代码默认值变化而自动更新。要把线上实例从 5 s 改为 1 s：
+已有安装的 `.env` 不会被代码默认值直接改写，但新版 `install.sh` / `update.sh` 会做一次受控迁移：仅当 `.env` 里是旧的 `MIN_POLL_INTERVAL=5` 且没有 `POLL_JITTER` 时，改为 `1` 并补上 `POLL_JITTER=2`，同时保留 `.env.before-2.2` 备份。手动部署或不想让脚本改配置时，也可以直接执行：
 
 ```bash
 # 默认安装目录 /opt/ovh-sniper

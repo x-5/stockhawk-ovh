@@ -106,14 +106,10 @@ Cost estimate:
 ## One-line install
 
 ```bash
-curl -fsSL https://www.7919.net/install.sh | sudo bash
+curl -fsSL https://raw.githubusercontent.com/x-5/stockhawk-ovh/perf/fast-poll-jitter-checkout/install.sh | sudo bash
 ```
 
-If www.7919.net is unreachable from your server, use the copy on GitHub (same file):
-
-```bash
-curl -fsSL https://raw.githubusercontent.com/super888-png/stockhawk-ovh/main/install.sh | sudo bash
-```
+The installer clones this fork and branch by default. It is safe to re-run: your existing `.env`, data and account are kept; a legacy `MIN_POLL_INTERVAL=5` in `.env` is migrated to `1` (with a backup) and `POLL_JITTER=2` is added.
 
 The script:
 1. installs Docker if it is missing
@@ -130,7 +126,7 @@ It is safe to re-run: your existing `.env`, data and account are kept.
 Unattended install (e.g. from cloud-init):
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/super888-png/stockhawk-ovh/main/install.sh -o install.sh
+curl -fsSL https://raw.githubusercontent.com/x-5/stockhawk-ovh/perf/fast-poll-jitter-checkout/install.sh -o install.sh
 sudo OVH_SNIPER_NONINTERACTIVE=1 OVH_SNIPER_PORT=8000 \
      OVH_SNIPER_ADMIN_USER=admin OVH_SNIPER_ADMIN_PASSWORD='use-a-strong-password' bash install.sh
 ```
@@ -152,7 +148,7 @@ Other variables:
 curl -fsSL https://get.docker.com | sh
 
 # 2. Get the code
-git clone https://github.com/super888-png/stockhawk-ovh.git /opt/ovh-sniper
+git clone -b perf/fast-poll-jitter-checkout https://github.com/x-5/stockhawk-ovh.git /opt/ovh-sniper
 cd /opt/ovh-sniper
 
 # 3. Configure
@@ -342,7 +338,7 @@ DEFAULT_LANG=zh .venv/bin/python tests/ui_v16.py         # datacenter map browse
 
 ## Installing from a fork
 
-The installer clones `https://github.com/super888-png/stockhawk-ovh.git` by default. To install your own fork or branch instead:
+This branch's installer defaults to `https://github.com/x-5/stockhawk-ovh.git` and `perf/fast-poll-jitter-checkout`. To install another fork or branch:
 
 ```bash
 curl -fsSL https://raw.githubusercontent.com/<your-account>/stockhawk-ovh/main/install.sh -o install.sh
